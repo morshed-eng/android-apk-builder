@@ -1,45 +1,112 @@
 package com.example.jarvis
 
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.content.Intent
 import android.media.MediaPlayer
 import android.os.Bundle
+import android.os.SystemClock
+import android.speech.tts.TextToSpeech
+import android.widget.Button
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
     private var mediaPlayer: MediaPlayer? = null
+    private lateinit var statusText: TextView
+    private lateinit var tts: TextToSpeech
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        // ১. স্ক্রিনের জিনিসগুলো খুঁজে বের করলাম
         val switchJarvis = findViewById<Switch>(R.id.switchJarvis)
-        val textStatus = findViewById<TextView>(R.id.textStatus)
+        statusText = findViewById<TextView>(R.id.textStatus)
+        val btnAlarm = findViewById<Button>(R.id.btnAlarm)
+        val btnScreenTime = findViewById<Button>(R.id.btnScreenTime)
 
-        // ২. অ্যাপ ওপেন হলেই অডিও বাজানোর ব্যবস্থা
+        tts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                tts.language = Locale.US
+            }
+        }
+
         try {
             mediaPlayer = MediaPlayer.create(this, R.raw.intro_voice)
             mediaPlayer?.start()
-        } catch (e: Exception) {
-            // অডিও না থাকলে অ্যাপ বন্ধ হবে না
-        }
+        } catch (e: Exception) {}
 
-        // ৩. সুইচ চাপলে কী হবে সেটা বলে দিলাম
         switchJarvis.setOnCheckedChangeListener { _, isOn ->
             if (isOn) {
-                textStatus.text = "✅ Jarvis চালু আছে"
+                statusText.text = "✅ Jarvis Ready"
+                tts.speak("Jarvis is online", TextToSpeech.QUEUE_FLUSH, null, null)
             } else {
-                textStatus.text = "❌ Jarvis বন্ধ আছে"
+                statusText.text = "❌ Jarvis Offline"
+                tts.speak("Jarvis is offline", TextToSpeech.QUEUE_FLUSH, null, null)
             }
+        }
+
+        btnAlarm.setOnClickListener {
+            setAlarm()
+            Toast.makeText(this, "Alarm Set!", Toast.LENGTH_SHORT).show()
+        }
+
+        btnScreenTime.setOnClickListener {
+            val time = getScreenTimeHours()
+            statusText.text = "Today's Screen Time: $time hours"
+            checkScreenTimeAlert(time)
         }
     }
 
-    // অ্যাপ বন্ধ হলে অডিও প্লেয়ারও বন্ধ করে দেবো
+    private fun setAlarm() {
+        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(this, AlarmReceiver::class.java)
+        val pendingIntent = PendingIntent.getBroadcast(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+        val triggerTime = SystemClock.elapsedRealtime() + 30000 
+        alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerTime, pendingIntent)
+    }
+
+    private fun getScreenTimeHours(): Long {
+        val usageStatsManager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val currentTime = System.currentTimeMillis()
+        val startTime = currentTime - (24 * 60 * 60 * 1000)
+        val usageStatsList = usageStatsManager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, startTime, currentTime)
+        var totalTime = 0L
+        for (usageStats in usageStatsList) {
+            totalTime += usageStats.totalTimeInForeground
+        }
+        return totalTime / (1000 * 60 * 60)
+    }
+
+    private fun checkScreenTimeAlert(hours: Long) {
+        val messages = listOf(
+            "your screen time hit 1 hour today. 😃", "your screen time hit 2 hours today. 😀",
+            "your screen time hit 3 hours today. 😇", "your screen time hit 4 hours today. 😊",
+            "your screen time hit 5 hours today. 😝", "your screen time hit 6 hours today. 😜",
+            "your screen time hit 7 hours today, put the phone down now! 😡", "your screen time hit 8 hours today, are you serious? 😤",
+            "your screen time hit 9 hours today, enough now! 🤬", "your screen time hit 10 hours today, stop it right now! 😠",
+            "your screen time hit 11 hours today, i am really angry now! 👿", "your screen time hit 12 hours today, put the phone down or else! 💢",
+            "your screen time hit 13 hours today, have you lost your mind? 😾", "your screen time hit 14 hours today, i said put it down! 🤯",
+            "your screen time hit 15 hours today, this is too much now! 😖", "your screen time hit 16 hours today, stop staring at the phone! 😫",
+            "your screen time hit 17 hours today, i am done telling you! 💥", "your screen time hit 18 hours today, put it down right now! 🔥",
+            "your screen time hit 19 hours today, do you even hear me? 😤", "your screen time hit 20 hours today, this is not funny anymore! 😩",
+            "your screen time hit 21 hours today, enough is enough! 😑", "your screen time hit 22 hours today, i will take the phone away! 🙄",
+            "your screen time hit 23 hours today, last warning! 💣", "your screen time hit 24 hours today, full day on phone, seriously? 😵"
+        )
+        if (hours in 1..24) {
+            tts.speak(messages[(hours - 1).toInt()], TextToSpeech.QUEUE_FLUSH, null, null)
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         mediaPlayer?.release()
-        mediaPlayer = null
+        tts.shutdown()
     }
 }
