@@ -40,12 +40,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tts: TextToSpeech
     private lateinit var editName: EditText
     private lateinit var switchJarvis: Switch
+    private lateinit var switchAlarm: Switch
     private lateinit var gemini: GenerativeModel
     
     private var isTorchOn = false
     private var speechRecognizer: SpeechRecognizer? = null
     
-    // Vosk Variables
     private var voskModel: Model? = null
     private var voskSpeechService: SpeechService? = null
     private var voskRecognizer: Recognizer? = null
@@ -55,12 +55,12 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         switchJarvis = findViewById(R.id.switchJarvis)
+        switchAlarm = findViewById(R.id.switchAlarm)
         statusText = findViewById(R.id.textStatus)
         editName = findViewById(R.id.editName)
         val editApiKey = findViewById<EditText>(R.id.editApiKey)
 
         val btnTorch = findViewById<Button>(R.id.btnTorch)
-        val btnAlarm = findViewById<Button>(R.id.btnAlarm)
         val btnScreenTime = findViewById<Button>(R.id.btnScreenTime)
         val btnNotificationPermission = findViewById<Button>(R.id.btnNotificationPermission)
         val btnStartOrb = findViewById<Button>(R.id.btnStartOrb)
@@ -71,9 +71,8 @@ class MainActivity : AppCompatActivity() {
 
         setupHourlyScreenTimeAlarm()
 
-        // Vosk মডেল লোড করা
         try {
-            voskModel = Model("model-en-us") // অ্যাপের assets ফোল্ডারে মডেল থাকতে হবে
+            voskModel = Model("model-en-us")
             voskRecognizer = Recognizer(voskModel, 16000.0f)
         } catch (e: Exception) {
             e.printStackTrace()
@@ -107,7 +106,6 @@ class MainActivity : AppCompatActivity() {
             mediaPlayer?.start()
         } catch (e: Exception) {}
 
-        // ইন্টারনেট ভিত্তিক স্পিচ রিকগনাইজার (ফলব্যাক হিসেবে)
         val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD") 
@@ -142,7 +140,6 @@ class MainActivity : AppCompatActivity() {
                 statusText.text = "✅ Jarvis Ready"
                 tts.speak("Jarvis is online. Hello $name", TextToSpeech.QUEUE_FLUSH, null, null)
                 
-                // Vosk চালু করার চেষ্টা
                 voskRecognizer?.let { rec ->
                     voskSpeechService = SpeechService(rec, 16000.0f)
                     voskSpeechService?.startListening(object : VoskListener {
@@ -156,7 +153,6 @@ class MainActivity : AppCompatActivity() {
                         override fun onTimeout() {}
                     })
                 } ?: run {
-                    // মডেল না থাকলে ইন্টারনেট স্পিচ রিকগনাইজার
                     speechRecognizer?.startListening(speechIntent)
                 }
             } else {
@@ -167,10 +163,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        btnTorch.setOnClickListener { toggleFlashlight() }
-        btnAlarm.setOnClickListener { 
-            Toast.makeText(this, "Alarm disabled as requested.", Toast.LENGTH_SHORT).show() 
+        // অ্যালার্ম অন/অফ করার সুইচ
+        switchAlarm.setOnCheckedChangeListener { _, isOn ->
+            if (isOn) {
+                setAlarm(30) // ৩০ মিনিটের জন্য
+                Toast.makeText(this, "Alarm Enabled (30 mins)", Toast.LENGTH_SHORT).show()
+            } else {
+                cancelAlarm()
+                Toast.makeText(this, "Alarm Disabled", Toast.LENGTH_SHORT).show()
+            }
         }
+
+        btnTorch.setOnClickListener { toggleFlashlight() }
         btnScreenTime.setOnClickListener { 
             val time = getScreenTimeHours()
             statusText.text = "Today's Screen Time: $time hours"
@@ -181,7 +185,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // কমান্ড প্রসেসিং (বাংলা/বাংলিশ/ইংরেজি)
     private fun handleCommand(text: String) {
         if (text.contains("play a song") || text.contains("gan chalao") || text.contains("song play koro")) {
             playSong("")
@@ -193,7 +196,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ডাউনলোড ফোল্ডার থেকে গান খোঁজা
     private fun playSong(songName: String) {
         val musicUri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         val musicCursor = contentResolver.query(musicUri, null, null, null, null)
@@ -219,6 +221,22 @@ class MainActivity : AppCompatActivity() {
             } while (musicCursor.moveToNext())
         }
         tts.speak("Sorry, I couldn't find that song.", TextToSpeech.QUEUE_FLUSH, null, null)
+    }
+
+    private fun setAlarm(minutes: Int) {
+        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(this, AlarmReceiver::class.java)
+        intent.putExtra("user_name", editName.text.toString())
+        val pendingIntent = PendingIntent.getBroadcast(this, 2, intent, PendingIntent.FLAG_IMMUTABLE)
+        val triggerTime = SystemClock.elapsedRealtime() + (minutes * 60 * 1000)
+        alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerTime, pendingIntent)
+    }
+
+    private fun cancelAlarm() {
+        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(this, AlarmReceiver::class.java)
+        val pendingIntent = PendingIntent.getBroadcast(this, 2, intent, PendingIntent.FLAG_IMMUTABLE)
+        alarmManager.cancel(pendingIntent)
     }
 
     private fun setupHourlyScreenTimeAlarm() {
