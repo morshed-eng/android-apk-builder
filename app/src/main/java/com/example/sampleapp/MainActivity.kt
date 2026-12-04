@@ -1,29 +1,47 @@
-package com.example.sampleapp
+package com.example.jarvis // 👈 (এখানে আপনার প্রজেক্টের প্যাকেজ নাম থাকবে, সেটা মুছবেন না, আগের কোডে যা ছিল তাই রাখবেন)
 
-import androidx.appcompat.app.AppCompatActivity
+import android.media.MediaPlayer
 import android.os.Bundle
-import android.widget.Button
+import android.widget.Switch
 import android.widget.TextView
-import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
-    private var clickCount = 0
+
+    private var mediaPlayer: MediaPlayer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        val welcomeText = findViewById<TextView>(R.id.welcomeText)
-        val clickButton = findViewById<Button>(R.id.clickButton)
-        val countText = findViewById<TextView>(R.id.countText)
+        // ১. স্ক্রিনের জিনিসগুলো খুঁজে বের করলাম
+        val switchJarvis = findViewById<Switch>(R.id.switchJarvis)
+        val textStatus = findViewById<TextView>(R.id.textStatus)
 
-        clickButton.setOnClickListener {
-            clickCount++
-            countText.text = "Button clicked $clickCount times"
-            
-            if (clickCount % 5 == 0) {
-                Toast.makeText(this, "Wow! You've clicked $clickCount times!", Toast.LENGTH_SHORT).show()
+        // ২. অ্যাপ ওপেন হলেই অডিও বাজানোর ব্যবস্থা
+        // ⚠️ মনে রাখবেন: res/raw ফোল্ডারে অবশ্যই intro_voice.mp3 ফাইলটা থাকতে হবে, 
+        // না থাকলে অ্যাপ ক্র্যাশ করবে। আপাতত আপনি চাইলে নিচের লাইনটা মুছে দিতে পারেন।
+        try {
+            mediaPlayer = MediaPlayer.create(this, R.raw.intro_voice)
+            mediaPlayer?.start()
+        } catch (e: Exception) {
+            // অডিও না থাকলে অ্যাপ বন্ধ হবে না
+        }
+
+        // ৩. সুইচ চাপলে কী হবে সেটা বলে দিলাম
+        switchJarvis.setOnCheckedChangeListener { _, isOn ->
+            if (isOn) {
+                textStatus.text = "✅ Jarvis চালু আছে"
+            } else {
+                textStatus.text = "❌ Jarvis বন্ধ আছে"
             }
         }
+    }
+
+    // অ্যাপ বন্ধ হলে অডিও প্লেয়ারও বন্ধ করে দেবো
+    override fun onDestroy() {
+        super.onDestroy()
+        mediaPlayer?.release()
+        mediaPlayer = null
     }
 }
