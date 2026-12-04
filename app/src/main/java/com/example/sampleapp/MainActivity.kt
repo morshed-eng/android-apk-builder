@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.widget.Button
+import android.widget.EditText
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -23,6 +24,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tts: TextToSpeech
     private lateinit var btnAlarm: Button
     private lateinit var btnScreenTime: Button
+    private lateinit var editName: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,6 +34,11 @@ class MainActivity : AppCompatActivity() {
         statusText = findViewById(R.id.textStatus)
         btnAlarm = findViewById(R.id.btnAlarm)
         btnScreenTime = findViewById(R.id.btnScreenTime)
+        editName = findViewById(R.id.editName)
+
+        // আগে সেভ করা নাম থাকলে দেখাবে
+        val prefs = getSharedPreferences("JarvisPrefs", MODE_PRIVATE)
+        editName.setText(prefs.getString("user_name", ""))
 
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
@@ -45,9 +52,13 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) {}
 
         switchJarvis.setOnCheckedChangeListener { _, isOn ->
+            // নাম সেভ করা
+            val name = editName.text.toString().trim()
+            prefs.edit().putString("user_name", name).apply()
+
             if (isOn) {
                 statusText.text = "✅ Jarvis Ready"
-                tts.speak("Jarvis is online", TextToSpeech.QUEUE_FLUSH, null, null)
+                tts.speak("Jarvis is online. Hello $name", TextToSpeech.QUEUE_FLUSH, null, null)
             } else {
                 statusText.text = "❌ Jarvis Offline"
                 tts.speak("Jarvis is offline", TextToSpeech.QUEUE_FLUSH, null, null)
@@ -69,6 +80,8 @@ class MainActivity : AppCompatActivity() {
     private fun setAlarm() {
         val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(this, AlarmReceiver::class.java)
+        // নামটাও পাস করে দিলাম
+        intent.putExtra("user_name", editName.text.toString())
         val pendingIntent = PendingIntent.getBroadcast(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         val triggerTime = SystemClock.elapsedRealtime() + 30000 
         alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerTime, pendingIntent)
