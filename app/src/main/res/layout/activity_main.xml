@@ -20,13 +20,13 @@
         <EditText android:id="@+id/editName" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:hint="আপনার নাম লিখুন" android:textColorHint="#888888" android:textColor="#FFFFFF" android:layout_marginBottom="20dp"/>
 
+        <!-- Gemini API Key দেওয়ার ঘর -->
         <EditText android:id="@+id/editApiKey" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:hint="Gemini API Key দিন" android:textColorHint="#888888" android:textColor="#FFFFFF" android:layout_marginBottom="20dp"/>
 
         <Switch android:id="@+id/switchJarvis" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="Always-On Listening" android:textColor="#FFFFFF" android:textSize="20sp" android:layout_marginBottom="20dp"/>
 
-        <!-- অ্যালার্ম অন/অফ করার সুইচ -->
         <Switch android:id="@+id/switchAlarm" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="Enable Emergency Alarm" android:textColor="#FFFFFF" android:textSize="20sp" android:layout_marginBottom="20dp"/>
 
