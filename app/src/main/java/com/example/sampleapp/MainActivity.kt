@@ -21,15 +21,17 @@ class MainActivity : AppCompatActivity() {
     private var mediaPlayer: MediaPlayer? = null
     private lateinit var statusText: TextView
     private lateinit var tts: TextToSpeech
+    private lateinit var btnAlarm: Button
+    private lateinit var btnScreenTime: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
         val switchJarvis = findViewById<Switch>(R.id.switchJarvis)
-        statusText = findViewById<TextView>(R.id.textStatus)
-        val btnAlarm = findViewById<Button>(R.id.btnAlarm)
-        val btnScreenTime = findViewById<Button>(R.id.btnScreenTime)
+        statusText = findViewById(R.id.textStatus)
+        btnAlarm = findViewById(R.id.btnAlarm)
+        btnScreenTime = findViewById(R.id.btnScreenTime)
 
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
