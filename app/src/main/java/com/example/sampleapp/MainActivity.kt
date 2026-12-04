@@ -36,7 +36,6 @@ class MainActivity : AppCompatActivity() {
         btnScreenTime = findViewById(R.id.btnScreenTime)
         editName = findViewById(R.id.editName)
 
-        // আগে সেভ করা নাম থাকলে দেখাবে
         val prefs = getSharedPreferences("JarvisPrefs", MODE_PRIVATE)
         editName.setText(prefs.getString("user_name", ""))
 
@@ -52,7 +51,6 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) {}
 
         switchJarvis.setOnCheckedChangeListener { _, isOn ->
-            // নাম সেভ করা
             val name = editName.text.toString().trim()
             prefs.edit().putString("user_name", name).apply()
 
@@ -80,7 +78,6 @@ class MainActivity : AppCompatActivity() {
     private fun setAlarm() {
         val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(this, AlarmReceiver::class.java)
-        // নামটাও পাস করে দিলাম
         intent.putExtra("user_name", editName.text.toString())
         val pendingIntent = PendingIntent.getBroadcast(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         val triggerTime = SystemClock.elapsedRealtime() + 30000 
