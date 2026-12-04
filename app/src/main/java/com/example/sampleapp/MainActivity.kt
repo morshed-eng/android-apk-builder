@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -25,6 +26,11 @@ import androidx.appcompat.app.AppCompatActivity
 import com.google.ai.client.generativeai.GenerativeModel
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
+import org.vosk.Model
+import org.vosk.Recognizer
+import org.vosk.android.RecognitionListener as VoskListener
+import org.vosk.android.SpeechService
+import java.util.Calendar
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
@@ -38,6 +44,11 @@ class MainActivity : AppCompatActivity() {
     
     private var isTorchOn = false
     private var speechRecognizer: SpeechRecognizer? = null
+    
+    // Vosk Variables
+    private var voskModel: Model? = null
+    private var voskSpeechService: SpeechService? = null
+    private var voskRecognizer: Recognizer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,7 +69,16 @@ class MainActivity : AppCompatActivity() {
         editName.setText(prefs.getString("user_name", ""))
         editApiKey.setText(prefs.getString("api_key", ""))
 
-        // API Key সেভ করা
+        setupHourlyScreenTimeAlarm()
+
+        // Vosk মডেল লোড করা
+        try {
+            voskModel = Model("model-en-us") // অ্যাপের assets ফোল্ডারে মডেল থাকতে হবে
+            voskRecognizer = Recognizer(voskModel, 16000.0f)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+
         btnStartOrb.setOnClickListener {
             val key = editApiKey.text.toString().trim()
             prefs.edit().putString("api_key", key).apply()
@@ -73,7 +93,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // ডিফল্ট API Key সেট (যদি সেভ থাকে)
         val savedKey = prefs.getString("api_key", "")
         if (!savedKey.isNullOrEmpty()) {
             gemini = GenerativeModel(modelName = "gemini-1.5-flash", apiKey = savedKey)
@@ -88,8 +107,10 @@ class MainActivity : AppCompatActivity() {
             mediaPlayer?.start()
         } catch (e: Exception) {}
 
+        // ইন্টারনেট ভিত্তিক স্পিচ রিকগনাইজার (ফলব্যাক হিসেবে)
         val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD") 
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
         }
 
@@ -106,25 +127,7 @@ class MainActivity : AppCompatActivity() {
             override fun onResults(results: Bundle?) {
                 val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 if (!matches.isNullOrEmpty()) {
-                    val text = matches[0].lowercase(Locale.getDefault())
-                    if (text.contains("jarvis")) {
-                        askGemini(text.replace("jarvis", "").trim())
-                    } else if (text.contains("send whatsapp to")) {
-                        val parts = text.split("send whatsapp to ")
-                        if(parts.size > 1) {
-                            val msg = parts[1].split(" ")
-                            val name = msg[0]
-                            val message = text.substringAfter(name).trim()
-                            val intent = Intent(Intent.ACTION_VIEW)
-                            intent.data = Uri.parse("https://wa.me/?text=$message")
-                            startActivity(intent)
-                        }
-                    } else if (text.contains("call")) {
-                        val number = text.replace("call", "").trim()
-                        val callIntent = Intent(Intent.ACTION_DIAL)
-                        callIntent.data = Uri.parse("tel:$number")
-                        startActivity(callIntent)
-                    }
+                    handleCommand(matches[0].lowercase(Locale.getDefault()))
                 }
                 if (switchJarvis.isChecked) speechRecognizer?.startListening(speechIntent)
             }
@@ -138,16 +141,36 @@ class MainActivity : AppCompatActivity() {
             if (isOn) {
                 statusText.text = "✅ Jarvis Ready"
                 tts.speak("Jarvis is online. Hello $name", TextToSpeech.QUEUE_FLUSH, null, null)
-                speechRecognizer?.startListening(speechIntent)
+                
+                // Vosk চালু করার চেষ্টা
+                voskRecognizer?.let { rec ->
+                    voskSpeechService = SpeechService(rec, 16000.0f)
+                    voskSpeechService?.startListening(object : VoskListener {
+                        override fun onResult(hypothesis: String?) {
+                            if (hypothesis != null && hypothesis.contains("jarvis")) {
+                                runOnUiThread { handleCommand(hypothesis) }
+                            }
+                        }
+                        override fun onFinalResult(hypothesis: String?) {}
+                        override fun onError(exception: Exception?) {}
+                        override fun onTimeout() {}
+                    })
+                } ?: run {
+                    // মডেল না থাকলে ইন্টারনেট স্পিচ রিকগনাইজার
+                    speechRecognizer?.startListening(speechIntent)
+                }
             } else {
                 statusText.text = "❌ Jarvis Offline"
                 tts.speak("Jarvis is offline", TextToSpeech.QUEUE_FLUSH, null, null)
                 speechRecognizer?.stopListening()
+                voskSpeechService?.stop()
             }
         }
 
         btnTorch.setOnClickListener { toggleFlashlight() }
-        btnAlarm.setOnClickListener { setAlarm() }
+        btnAlarm.setOnClickListener { 
+            Toast.makeText(this, "Alarm disabled as requested.", Toast.LENGTH_SHORT).show() 
+        }
         btnScreenTime.setOnClickListener { 
             val time = getScreenTimeHours()
             statusText.text = "Today's Screen Time: $time hours"
@@ -156,6 +179,55 @@ class MainActivity : AppCompatActivity() {
         btnNotificationPermission.setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
+    }
+
+    // কমান্ড প্রসেসিং (বাংলা/বাংলিশ/ইংরেজি)
+    private fun handleCommand(text: String) {
+        if (text.contains("play a song") || text.contains("gan chalao") || text.contains("song play koro")) {
+            playSong("")
+        } else if (text.contains("play the") && text.contains("song")) {
+            val songName = text.substringAfter("play the").substringBefore("song").trim()
+            playSong(songName)
+        } else if (text.contains("jarvis")) {
+            askGemini(text.replace("jarvis", "").trim())
+        }
+    }
+
+    // ডাউনলোড ফোল্ডার থেকে গান খোঁজা
+    private fun playSong(songName: String) {
+        val musicUri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        val musicCursor = contentResolver.query(musicUri, null, null, null, null)
+
+        if (musicCursor != null && musicCursor.moveToFirst()) {
+            val titleColumn = musicCursor.getColumnIndex(MediaStore.Audio.Media.TITLE)
+            val idColumn = musicCursor.getColumnIndex(MediaStore.Audio.Media._ID)
+            
+            do {
+                val title = musicCursor.getString(titleColumn).lowercase(Locale.getDefault())
+                if (songName.isEmpty() || title.contains(songName.lowercase(Locale.getDefault()))) {
+                    val id = musicCursor.getLong(idColumn)
+                    val contentUri = android.content.ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+                    
+                    val intent = Intent(Intent.ACTION_VIEW)
+                    intent.setDataAndType(contentUri, "audio/*")
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    startActivity(intent)
+                    
+                    tts.speak("Playing $title", TextToSpeech.QUEUE_FLUSH, null, null)
+                    return
+                }
+            } while (musicCursor.moveToNext())
+        }
+        tts.speak("Sorry, I couldn't find that song.", TextToSpeech.QUEUE_FLUSH, null, null)
+    }
+
+    private fun setupHourlyScreenTimeAlarm() {
+        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(this, ScreenTimeReceiver::class.java)
+        val pendingIntent = PendingIntent.getBroadcast(this, 1, intent, PendingIntent.FLAG_IMMUTABLE)
+        val calendar = Calendar.getInstance()
+        calendar.add(Calendar.HOUR_OF_DAY, 1)
+        alarmManager.setRepeating(AlarmManager.RTC_WAKEUP, calendar.timeInMillis, AlarmManager.INTERVAL_HOUR, pendingIntent)
     }
 
     private fun askGemini(prompt: String) {
@@ -182,15 +254,6 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) {}
     }
 
-    private fun setAlarm() {
-        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(this, AlarmReceiver::class.java)
-        intent.putExtra("user_name", editName.text.toString())
-        val pendingIntent = PendingIntent.getBroadcast(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-        val triggerTime = SystemClock.elapsedRealtime() + 30000
-        alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerTime, pendingIntent)
-    }
-
     private fun getScreenTimeHours(): Long {
         val usageStatsManager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val currentTime = System.currentTimeMillis()
@@ -211,5 +274,6 @@ class MainActivity : AppCompatActivity() {
         mediaPlayer?.release()
         tts.shutdown()
         speechRecognizer?.destroy()
+        voskSpeechService?.stop()
     }
 }
