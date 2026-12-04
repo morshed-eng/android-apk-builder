@@ -13,9 +13,6 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.widget.Button
 import android.widget.EditText
@@ -46,7 +43,6 @@ class MainActivity : AppCompatActivity() {
     
     private var isTorchOn = false
     
-    // Vosk Variables
     private var voskModel: Model? = null
     private var voskSpeechService: SpeechService? = null
     private var voskRecognizer: Recognizer? = null
@@ -72,9 +68,8 @@ class MainActivity : AppCompatActivity() {
 
         setupHourlyScreenTimeAlarm()
 
-        // Vosk মডেল লোড করার চেষ্টা (অফলাইনের জন্য)
         try {
-            voskModel = Model("model-en-us") // মডেল ফাইল অ্যাপের assets-এ থাকতে হবে
+            voskModel = Model("model-en-us")
             voskRecognizer = Recognizer(voskModel, 16000.0f)
         } catch (e: Exception) {
             e.printStackTrace()
@@ -115,7 +110,6 @@ class MainActivity : AppCompatActivity() {
                 statusText.text = "✅ Jarvis Ready (Offline)"
                 tts.speak("Jarvis is online. Hello $name", TextToSpeech.QUEUE_FLUSH, null, null)
                 
-                // Vosk অফলাইন লিসেনিং চালু
                 voskRecognizer?.let { rec ->
                     voskSpeechService = SpeechService(rec, 16000.0f)
                     voskSpeechService?.startListening(object : VoskListener {
@@ -127,6 +121,8 @@ class MainActivity : AppCompatActivity() {
                         override fun onFinalResult(hypothesis: String?) {}
                         override fun onError(exception: Exception?) {}
                         override fun onTimeout() {}
+                        // নতুন লাইব্রেরি অনুযায়ী এটি যোগ করা হলো
+                        override fun onPartialResult(hypothesis: String?) {}
                     })
                 } ?: run {
                     statusText.text = "Vosk Model Missing!"
