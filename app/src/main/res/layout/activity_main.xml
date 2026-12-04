@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout 
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -12,7 +11,7 @@
         android:id="@+id/textTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="🤖 Jarvis"
+        android:text="🤖 Jarvis Core"
         android:textSize="32sp"
         android:textColor="#00E5FF"
         android:textStyle="bold"/>
@@ -21,18 +20,40 @@
         android:id="@+id/textStatus"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Jarvis বন্ধ আছে"
+        android:text="Jarvis Offline"
         android:textSize="18sp"
         android:textColor="#FFFFFF"
         android:layout_marginTop="20dp"
-        android:layout_marginBottom="40dp"/>
+        android:layout_marginBottom="20dp"/>
+
+    <EditText
+        android:id="@+id/editName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Enter your name here"
+        android:textColorHint="#888888"
+        android:textColor="#FFFFFF"
+        android:layout_marginBottom="20dp"/>
 
     <Switch
         android:id="@+id/switchJarvis"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Jarvis চালু / বন্ধ"
+        android:text="Always-On Listening"
         android:textColor="#FFFFFF"
-        android:textSize="20sp"/>
+        android:textSize="20sp"
+        android:layout_marginBottom="20dp"/>
 
+    <Button
+        android:id="@+id/btnAlarm"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Set Emergency Alarm (Test)"
+        android:layout_marginBottom="10dp"/>
+
+    <Button
+        android:id="@+id/btnScreenTime"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Check Screen Time"/>
 </LinearLayout>
