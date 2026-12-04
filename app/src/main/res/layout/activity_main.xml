@@ -26,14 +26,15 @@
         <Switch android:id="@+id/switchJarvis" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="Always-On Listening" android:textColor="#FFFFFF" android:textSize="20sp" android:layout_marginBottom="20dp"/>
 
+        <!-- অ্যালার্ম অন/অফ করার সুইচ -->
+        <Switch android:id="@+id/switchAlarm" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Enable Emergency Alarm" android:textColor="#FFFFFF" android:textSize="20sp" android:layout_marginBottom="20dp"/>
+
         <Button android:id="@+id/btnStartOrb" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="Show 3D Orb" android:layout_marginBottom="10dp"/>
 
         <Button android:id="@+id/btnTorch" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="Turn On Flashlight" android:layout_marginBottom="10dp"/>
-
-        <Button android:id="@+id/btnAlarm" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="Set Emergency Alarm (Test)" android:layout_marginBottom="10dp"/>
 
         <Button android:id="@+id/btnScreenTime" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="Check Screen Time" android:layout_marginBottom="10dp"/>
