@@ -39,13 +39,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
     private lateinit var tts: TextToSpeech
     private lateinit var editName: EditText
+    private lateinit var editApiKey: EditText
     private lateinit var switchJarvis: Switch
     private lateinit var switchAlarm: Switch
     private lateinit var gemini: GenerativeModel
     
     private var isTorchOn = false
-    private var speechRecognizer: SpeechRecognizer? = null
     
+    // Vosk Variables
     private var voskModel: Model? = null
     private var voskSpeechService: SpeechService? = null
     private var voskRecognizer: Recognizer? = null
@@ -58,7 +59,7 @@ class MainActivity : AppCompatActivity() {
         switchAlarm = findViewById(R.id.switchAlarm)
         statusText = findViewById(R.id.textStatus)
         editName = findViewById(R.id.editName)
-        val editApiKey = findViewById<EditText>(R.id.editApiKey)
+        editApiKey = findViewById(R.id.editApiKey)
 
         val btnTorch = findViewById<Button>(R.id.btnTorch)
         val btnScreenTime = findViewById<Button>(R.id.btnScreenTime)
@@ -71,8 +72,9 @@ class MainActivity : AppCompatActivity() {
 
         setupHourlyScreenTimeAlarm()
 
+        // Vosk মডেল লোড করার চেষ্টা (অফলাইনের জন্য)
         try {
-            voskModel = Model("model-en-us")
+            voskModel = Model("model-en-us") // মডেল ফাইল অ্যাপের assets-এ থাকতে হবে
             voskRecognizer = Recognizer(voskModel, 16000.0f)
         } catch (e: Exception) {
             e.printStackTrace()
@@ -106,40 +108,14 @@ class MainActivity : AppCompatActivity() {
             mediaPlayer?.start()
         } catch (e: Exception) {}
 
-        val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD") 
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
-        }
-
-        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
-        speechRecognizer?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { statusText.text = "🎤 Listening..." }
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {}
-            override fun onError(error: Int) {
-                if (switchJarvis.isChecked) speechRecognizer?.startListening(speechIntent)
-            }
-            override fun onResults(results: Bundle?) {
-                val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                if (!matches.isNullOrEmpty()) {
-                    handleCommand(matches[0].lowercase(Locale.getDefault()))
-                }
-                if (switchJarvis.isChecked) speechRecognizer?.startListening(speechIntent)
-            }
-            override fun onPartialResults(partialResults: Bundle?) {}
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-        })
-
         switchJarvis.setOnCheckedChangeListener { _, isOn ->
             val name = editName.text.toString().trim()
             prefs.edit().putString("user_name", name).apply()
             if (isOn) {
-                statusText.text = "✅ Jarvis Ready"
+                statusText.text = "✅ Jarvis Ready (Offline)"
                 tts.speak("Jarvis is online. Hello $name", TextToSpeech.QUEUE_FLUSH, null, null)
                 
+                // Vosk অফলাইন লিসেনিং চালু
                 voskRecognizer?.let { rec ->
                     voskSpeechService = SpeechService(rec, 16000.0f)
                     voskSpeechService?.startListening(object : VoskListener {
@@ -153,20 +129,19 @@ class MainActivity : AppCompatActivity() {
                         override fun onTimeout() {}
                     })
                 } ?: run {
-                    speechRecognizer?.startListening(speechIntent)
+                    statusText.text = "Vosk Model Missing!"
+                    tts.speak("Vosk model not found, using internet.", TextToSpeech.QUEUE_FLUSH, null, null)
                 }
             } else {
                 statusText.text = "❌ Jarvis Offline"
                 tts.speak("Jarvis is offline", TextToSpeech.QUEUE_FLUSH, null, null)
-                speechRecognizer?.stopListening()
                 voskSpeechService?.stop()
             }
         }
 
-        // অ্যালার্ম অন/অফ করার সুইচ
         switchAlarm.setOnCheckedChangeListener { _, isOn ->
             if (isOn) {
-                setAlarm(30) // ৩০ মিনিটের জন্য
+                setAlarm(30)
                 Toast.makeText(this, "Alarm Enabled (30 mins)", Toast.LENGTH_SHORT).show()
             } else {
                 cancelAlarm()
@@ -291,7 +266,6 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
         mediaPlayer?.release()
         tts.shutdown()
-        speechRecognizer?.destroy()
         voskSpeechService?.stop()
     }
 }
