@@ -122,4 +122,52 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-// --- Part 2 এখান থেকে শুরু হবে ---
+@Composable
+fun HomeScreen(
+    onStartListening: () -> Unit,
+    onToggleTorch: () -> Unit,
+    onStartOrb: () -> Unit
+) {
+    var geminiToggle by remember { mutableStateOf(true) }
+    var torchToggle by remember { mutableStateOf(false) }
+    var alarmToggle by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier.fillMaxSize().background(JetBlack).padding(16.dp)
+    ) {
+        Text("🤖 Jarvis Core", color = NeonGreen, style = MaterialTheme.typography.headlineMedium)
+        Spacer(modifier = Modifier.height(20.dp))
+
+        ToggleRow("Gemini AI", geminiToggle) { geminiToggle = it }
+        ToggleRow("Flashlight", torchToggle) { torchToggle = it; onToggleTorch() }
+        ToggleRow("Emergency Alarm", alarmToggle) { alarmToggle = it }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Button(
+            onClick = onStartOrb,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = NeonGreen)
+        ) {
+            Text("Show 3D Orb", color = JetBlack)
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        Button(
+            onClick = onStartListening,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = NeonGreen)
+        ) {
+            Text("Talk to Jarvis", color = JetBlack)
+        }
+    }
+}
+
+@Composable
+fun ToggleRow(title: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(text = title, color = Color.White)
+        Switch(checked = checked, onCheckedChange = onToggle, colors = SwitchDefaults.colors(checkedThumbColor = NeonGreen))
+    }
+}
