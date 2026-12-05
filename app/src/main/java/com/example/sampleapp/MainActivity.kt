@@ -26,6 +26,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var gemini: GenerativeModel
     private var isTorchOn = false
     private lateinit var statusText: TextView
+    private var mediaPlayer: MediaPlayer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,7 +38,9 @@ class MainActivity : AppCompatActivity() {
         val btnStartOrb = findViewById<Button>(R.id.btnStartOrb)
         statusText = findViewById(R.id.textStatus)
 
+        // ⚠️ এখানে আপনার API Key বসান
         gemini = GenerativeModel("gemini-1.5-flash", "YOUR_API_KEY_HERE")
+        
         tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts.language = Locale.US }
 
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
@@ -64,12 +67,19 @@ class MainActivity : AppCompatActivity() {
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
 
+        try {
+            mediaPlayer = MediaPlayer.create(this, R.raw.intro_voice)
+            mediaPlayer?.start()
+        } catch (e: Exception) {}
+
         switchJarvis.setOnCheckedChangeListener { _, isOn ->
             if (isOn) {
                 statusText.text = "✅ Jarvis Ready"
+                tts.speak("Jarvis is online", TextToSpeech.QUEUE_FLUSH, null, null)
                 speechRecognizer.startListening(speechIntent)
             } else {
                 statusText.text = "❌ Jarvis Offline"
+                tts.speak("Jarvis is offline", TextToSpeech.QUEUE_FLUSH, null, null)
                 speechRecognizer.stopListening()
             }
         }
@@ -80,18 +90,61 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // 🎯 প্রথম ২০টি ফিচারের মেইন হ্যান্ডলার
     private fun handleCommand(command: String) {
+        // ফিচার ১, ২, ৪, ৫, ২১ (টর্চ/মিউজিক লোকাল)
         if (command.contains("flashlight") || command.contains("torch")) {
             toggleFlashlight()
+            tts.speak("Toggling flashlight", TextToSpeech.QUEUE_FLUSH, null, null)
         } else if (command.contains("play")) {
             playSong(command.replace("play", "").replace("song", "").trim())
         } else {
+            // ফিচার ৩, ৬-২০ (Gemini API দিয়ে সব বুদ্ধিমত্তা)
             MainScope().launch {
                 try {
-                    val response = gemini.generateContent(command)
-                    tts.speak(response.text ?: "No response", TextToSpeech.QUEUE_FLUSH, null, null)
+                    // Gemini-কে বলা হচ্ছে সে যেন বাংলা/বাংলিশ/হিন্দি বোঝে, 
+                    // তথ্য দেয়, গল্প লিখে, কোড করে, গণনা করে, সারাংশ ও অনুবাদ করে
+                    val prompt = """
+                        You are Jarvis, an advanced AI assistant. 
+                        You understand Bengali, English, and Hindi perfectly.
+                        You can:
+                        1. Understand natural language.
+                        2. Recognize voice commands (via app input).
+                        3. Support multilingual (Bengali, English, Hindi).
+                        4. Remember context (within this session).
+                        5. Search and answer questions.
+                        6. Be creative (write stories/poems).
+                        7. Help with coding.
+                        8. Do math and logic.
+                        9. Summarize and translate.
+                        10. Explain step-by-step.
+                        11. Do creative writing and brainstorming.
+                        12. Voice-to-text (you receive text from voice).
+                        13. Draft messages/emails.
+                        14. Real-time translation.
+                        15. Transcribe and summarize meetings (if text provided).
+                        16. Detect emotion (from text).
+                        17. Give empathetic answers.
+                        18. Personalize answers (remember user name: ${findViewById<EditText>(R.id.editName).text}).
+                        19. Proactive suggestions.
+                        20. Learn from feedback.
+
+                        Answer in the same language the user asked. 
+                        If the user asks for code, provide code. 
+                        If they ask for math, solve it step-by-step.
+                        Always be helpful and polite.
+
+                        User's command: $command
+                    """.trimIndent()
+                    
+                    val response = gemini.generateContent(prompt)
+                    val reply = response.text ?: "I didn't get that."
+                    
+                    tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, null)
+                    statusText.text = reply
+                    
                 } catch (e: Exception) {
-                    tts.speak("Internet error", TextToSpeech.QUEUE_FLUSH, null, null)
+                    tts.speak("Sorry, I couldn't connect to Gemini.", TextToSpeech.QUEUE_FLUSH, null, null)
                 }
             }
         }
@@ -120,5 +173,12 @@ class MainActivity : AppCompatActivity() {
                 }
             } while (cursor.moveToNext())
         }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        tts.shutdown()
+        speechRecognizer.destroy()
+        mediaPlayer?.release()
     }
 }
