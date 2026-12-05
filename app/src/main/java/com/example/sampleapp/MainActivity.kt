@@ -34,21 +34,29 @@ class MainActivity : ComponentActivity() {
     private var isTorchOn = false
     private var mediaPlayer: MediaPlayer? = null
 
+    // ⚠️ এখানে আপনার API Key বসান
+    private val apiKey = "YOUR_API_KEY_HERE" 
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        gemini = GenerativeModel("gemini-1.5-flash", "YOUR_API_KEY_HERE")
+        // Gemini মডেল সেটআপ (১০টি ফিচারের জন্য)
+        gemini = GenerativeModel(modelName = "gemini-1.5-flash", apiKey = apiKey)
+        
         tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts.language = Locale.US }
 
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
         val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
         }
 
         speechRecognizer.setRecognitionListener(object : RecognitionListener {
             override fun onResults(results: Bundle?) {
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.get(0)?.lowercase()
                 if (text != null && text.contains("jarvis")) {
+                    // ১০টি ফিচার হ্যান্ডেল করার জন্য মেথড
                     handleCommand(text.replace("jarvis", "").trim())
                 }
             }
@@ -78,19 +86,32 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // 🎯 ১০টি ফিচারের মেইন কমান্ড হ্যান্ডলার
     private fun handleCommand(command: String) {
+        // ফিচার ১: টর্চ (লোকাল)
         if (command.contains("flashlight") || command.contains("torch")) {
             toggleFlashlight()
             tts.speak("Toggling flashlight", TextToSpeech.QUEUE_FLUSH, null, null)
-        } else if (command.contains("play")) {
+        } 
+        // ফিচার ২: গান শোনা (লোকাল)
+        else if (command.contains("play")) {
             playSong(command.replace("play", "").replace("song", "").trim())
-        } else {
+        } 
+        // ফিচার ৩-১০: Gemini AI এর মাধ্যমে (ভাষা, প্রসঙ্গ, তথ্য, সৃজনশীলতা, কোডিং, গণনা, সারাংশ, ব্যাখ্যা)
+        else {
             MainScope().launch {
                 try {
-                    val response = gemini.generateContent(command)
-                    tts.speak(response.text ?: "No response", TextToSpeech.QUEUE_FLUSH, null, null)
+                    // Gemini-কে বলা হচ্ছে সে যেন বাংলা/বাংলিশ/হিন্দি বোঝে এবং ধাপে ধাপে উত্তর দেয়
+                    val prompt = "You are Jarvis, a helpful AI assistant. You understand Bengali, English, and Hindi. Answer the following question in the same language the user asked. If it's a coding or math question, explain step by step.\n\nUser: $command"
+                    
+                    val response = gemini.generateContent(prompt)
+                    val reply = response.text ?: "I didn't get that."
+                    
+                    tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, null)
+                    // স্ক্রিনে লেখাও দেখানো যেতে পারে
+                    
                 } catch (e: Exception) {
-                    tts.speak("Internet error", TextToSpeech.QUEUE_FLUSH, null, null)
+                    tts.speak("Sorry, I couldn't connect to Gemini.", TextToSpeech.QUEUE_FLUSH, null, null)
                 }
             }
         }
