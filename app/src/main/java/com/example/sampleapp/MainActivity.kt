@@ -10,38 +10,34 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import android.widget.Button
+import android.widget.EditText
+import android.widget.Switch
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
 import com.google.ai.client.generativeai.GenerativeModel
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-val NeonGreen = Color(0xFF39FF14)
-val JetBlack = Color(0xFF0A0A0A)
-
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private lateinit var tts: TextToSpeech
     private lateinit var speechRecognizer: SpeechRecognizer
     private lateinit var gemini: GenerativeModel
     private var isTorchOn = false
-    private var mediaPlayer: MediaPlayer? = null
-
-    // ⚠️ এখানে আপনার API Key বসান
-    private val apiKey = "YOUR_API_KEY_HERE" 
+    private lateinit var statusText: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Gemini মডেল সেটআপ (১০টি ফিচারের জন্য)
-        gemini = GenerativeModel(modelName = "gemini-1.5-flash", apiKey = apiKey)
-        
+        setContentView(R.layout.activity_main)
+
+        val editName = findViewById<EditText>(R.id.editName)
+        val switchJarvis = findViewById<Switch>(R.id.switchJarvis)
+        val btnTorch = findViewById<Button>(R.id.btnTorch)
+        val btnStartOrb = findViewById<Button>(R.id.btnStartOrb)
+        statusText = findViewById(R.id.textStatus)
+
+        gemini = GenerativeModel("gemini-1.5-flash", "YOUR_API_KEY_HERE")
         tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts.language = Locale.US }
 
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
@@ -49,14 +45,12 @@ class MainActivity : ComponentActivity() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
         }
 
         speechRecognizer.setRecognitionListener(object : RecognitionListener {
             override fun onResults(results: Bundle?) {
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.get(0)?.lowercase()
                 if (text != null && text.contains("jarvis")) {
-                    // ১০টি ফিচার হ্যান্ডেল করার জন্য মেথড
                     handleCommand(text.replace("jarvis", "").trim())
                 }
             }
@@ -70,48 +64,34 @@ class MainActivity : ComponentActivity() {
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
 
-        try {
-            mediaPlayer = MediaPlayer.create(this, R.raw.intro_voice)
-            mediaPlayer?.start()
-        } catch (e: Exception) {}
-
-        setContent {
-            MaterialTheme {
-                HomeScreen(
-                    onStartListening = { speechRecognizer.startListening(speechIntent) },
-                    onToggleTorch = { toggleFlashlight() },
-                    onStartOrb = { startService(Intent(this, FloatingOrbService::class.java)) }
-                )
+        switchJarvis.setOnCheckedChangeListener { _, isOn ->
+            if (isOn) {
+                statusText.text = "✅ Jarvis Ready"
+                speechRecognizer.startListening(speechIntent)
+            } else {
+                statusText.text = "❌ Jarvis Offline"
+                speechRecognizer.stopListening()
             }
+        }
+
+        btnTorch.setOnClickListener { toggleFlashlight() }
+        btnStartOrb.setOnClickListener { 
+            startService(Intent(this, FloatingOrbService::class.java)) 
         }
     }
 
-    // 🎯 ১০টি ফিচারের মেইন কমান্ড হ্যান্ডলার
     private fun handleCommand(command: String) {
-        // ফিচার ১: টর্চ (লোকাল)
         if (command.contains("flashlight") || command.contains("torch")) {
             toggleFlashlight()
-            tts.speak("Toggling flashlight", TextToSpeech.QUEUE_FLUSH, null, null)
-        } 
-        // ফিচার ২: গান শোনা (লোকাল)
-        else if (command.contains("play")) {
+        } else if (command.contains("play")) {
             playSong(command.replace("play", "").replace("song", "").trim())
-        } 
-        // ফিচার ৩-১০: Gemini AI এর মাধ্যমে (ভাষা, প্রসঙ্গ, তথ্য, সৃজনশীলতা, কোডিং, গণনা, সারাংশ, ব্যাখ্যা)
-        else {
+        } else {
             MainScope().launch {
                 try {
-                    // Gemini-কে বলা হচ্ছে সে যেন বাংলা/বাংলিশ/হিন্দি বোঝে এবং ধাপে ধাপে উত্তর দেয়
-                    val prompt = "You are Jarvis, a helpful AI assistant. You understand Bengali, English, and Hindi. Answer the following question in the same language the user asked. If it's a coding or math question, explain step by step.\n\nUser: $command"
-                    
-                    val response = gemini.generateContent(prompt)
-                    val reply = response.text ?: "I didn't get that."
-                    
-                    tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, null)
-                    // স্ক্রিনে লেখাও দেখানো যেতে পারে
-                    
+                    val response = gemini.generateContent(command)
+                    tts.speak(response.text ?: "No response", TextToSpeech.QUEUE_FLUSH, null, null)
                 } catch (e: Exception) {
-                    tts.speak("Sorry, I couldn't connect to Gemini.", TextToSpeech.QUEUE_FLUSH, null, null)
+                    tts.speak("Internet error", TextToSpeech.QUEUE_FLUSH, null, null)
                 }
             }
         }
@@ -140,55 +120,5 @@ class MainActivity : ComponentActivity() {
                 }
             } while (cursor.moveToNext())
         }
-    }
-}
-
-@Composable
-fun HomeScreen(
-    onStartListening: () -> Unit,
-    onToggleTorch: () -> Unit,
-    onStartOrb: () -> Unit
-) {
-    var geminiToggle by remember { mutableStateOf(true) }
-    var torchToggle by remember { mutableStateOf(false) }
-    var alarmToggle by remember { mutableStateOf(false) }
-
-    Column(
-        modifier = Modifier.fillMaxSize().background(JetBlack).padding(16.dp)
-    ) {
-        Text("🤖 Jarvis Core", color = NeonGreen, style = MaterialTheme.typography.headlineMedium)
-        Spacer(modifier = Modifier.height(20.dp))
-
-        ToggleRow("Gemini AI", geminiToggle) { geminiToggle = it }
-        ToggleRow("Flashlight", torchToggle) { torchToggle = it; onToggleTorch() }
-        ToggleRow("Emergency Alarm", alarmToggle) { alarmToggle = it }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Button(
-            onClick = onStartOrb,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = NeonGreen)
-        ) {
-            Text("Show 3D Orb", color = JetBlack)
-        }
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        Button(
-            onClick = onStartListening,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = NeonGreen)
-        ) {
-            Text("Talk to Jarvis", color = JetBlack)
-        }
-    }
-}
-
-@Composable
-fun ToggleRow(title: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(text = title, color = Color.White)
-        Switch(checked = checked, onCheckedChange = onToggle, colors = SwitchDefaults.colors(checkedThumbColor = NeonGreen))
     }
 }
